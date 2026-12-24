@@ -1,0 +1,39 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Postback Inspector</title>
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+    <header>
+        <h1>Postback Inspector</h1>
+        <p>Postback Reception History</p>
+    </header>
+
+    <main>
+        <section>
+            <h2>受信履歴</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>受信日時</th>
+                        <th>HTTP Method</th>
+                        <th>Status</th>
+                        <th>Errors</th>
+                    </tr>
+                </thead>
+                <tbody id="postback-list">
+                    <!-- main.jsから受信履歴を追加する -->
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <script type="module" src="./main.js"></script>
+</body>
+</html>

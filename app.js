@@ -1,12 +1,17 @@
 // Expressを読み込む
 import express from 'express';
+
 // データベースを操作
 import db from './database.js';
+
 // Postbackの検証関数を読み込む
 import validatePostback from './validator.js';
 
 // Expressアプリケーションを作成
 const app = express();
+
+// publicフォルダ内のファイルをブラウザに配信する
+app.use(express.static('public'));
 
 // JSON形式リクエストボディを解析できるようにする
 app.use(express.json());
@@ -14,7 +19,7 @@ app.use(express.json());
 // Postbackを受け取るPOSTエンドポイント
 app.post('/postbacks', (req, res) => {
     // 送信されたJSONデータを取得
-    const payload = req.body;
+    const payload = req.body; // リクエストのbodyをpayload（変数）に格納
 
     // 受信日時を取得
     const receivedAt = new Date().toISOString();
@@ -43,6 +48,8 @@ app.post('/postbacks', (req, res) => {
 
     // Postback本体とエラー情報をまとめて保存する
     const savedPostback = db.transaction(() => {
+        //                   ▲
+        //                   └─複数のDB操作をすべて成功させるか、全て取り消させるかと言う単位で管理する
         // Postbackを保存
         const result = insertPostback.run(
             receivedAt,
@@ -53,7 +60,8 @@ app.post('/postbacks', (req, res) => {
 
         // 保存されたPostbackのidを取得
         const postbackId = Number(result.lastInsertRowid);
-
+        //                               ▲
+        //                               └─最後に追加されたレコードのID
         // 検証エラーを1件ずつ保存
         for (const error of errors) {
             insertError.run(
@@ -83,6 +91,35 @@ app.post('/postbacks', (req, res) => {
         status,
         errors
     });
+});
+
+// Postbackの受信履歴を取得するGETエンドポイント
+app.get('/postbacks', (req, res) => {
+    // postbacksテーブルから全レコードを取得
+    const postbacks = db.prepare(`
+        SELECT * FROM postbacks
+    `).all();
+    // ▲
+    // └─SQLでの検索結果を全て取得する
+
+    // 各Postbacksに紐づくエラー情報を取得
+    const getErrors = db.prepare(`
+        SELECT * FROM postback_errors
+        WHERE postback_id = ?
+    `);
+
+    // payloadをJSONオブジェクトに戻し、エラー情報を追加
+    const results = postbacks.map(postback => ({
+        ...postback,
+        payload: JSON.parse(postback.payload),
+        errors: getErrors.all(postback.id).map(error => ({
+            ...error,
+            actual: JSON.parse(error.actual)
+        }))
+    }));
+
+    // 取得したレコードをJSON形式で返す
+    res.status(200).json(results);
 });
 
 // appをデフォルトにエクスポートする
